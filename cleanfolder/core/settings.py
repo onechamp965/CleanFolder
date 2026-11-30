@@ -130,6 +130,8 @@ class SettingsStore:
         if not self.path.exists():
             return Settings()
         try:
+            if os.name == "posix":
+                os.chmod(self.path, 0o600)
             document = json.loads(self.path.read_text(encoding="utf-8"))
             if document["version"] != 1 or not isinstance(document["settings"], dict):
                 raise ValueError("설정 형식")
@@ -155,13 +157,17 @@ class SettingsStore:
         view_mode = data.pop("view_mode")
         temporary = None
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if os.name == "posix":
+                os.chmod(self.path.parent, 0o700)
             descriptor, temporary = tempfile.mkstemp(dir=self.path.parent, suffix=".tmp")
             with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
                 json.dump({"version": 1, "settings": data, "view_mode": view_mode}, handle, ensure_ascii=False, indent=2)
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, self.path)
+            if os.name == "posix":
+                os.chmod(self.path, 0o600)
         except OSError as error:
             raise SettingsError("설정을 저장할 수 없습니다. 접근 권한과 저장 공간을 확인해 주세요.") from error
         finally:
