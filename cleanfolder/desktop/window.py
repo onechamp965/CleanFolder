@@ -136,6 +136,20 @@ class MainWindow(QMainWindow):
         folder_row.addWidget(self.choose_button)
         layout.addWidget(folder_card)
 
+        self.flow_guide = QFrame()
+        self.flow_guide.setObjectName("flowGuide")
+        flow_row = QHBoxLayout(self.flow_guide)
+        flow_row.setContentsMargins(16, 10, 16, 10)
+        flow_row.setSpacing(10)
+        flow_row.addWidget(label("정리 순서", "flowLabel"))
+        flow_row.addWidget(label("01  폴더 선택", "flowStep"))
+        flow_row.addWidget(label("→", "flowArrow"))
+        flow_row.addWidget(label("02  이동 내용 확인", "flowStep"))
+        flow_row.addWidget(label("→", "flowArrow"))
+        flow_row.addWidget(label("03  직접 정리 실행", "flowStep"))
+        flow_row.addStretch()
+        layout.addWidget(self.flow_guide)
+
         self.stats_widget = QWidget()
         stats_row = QHBoxLayout(self.stats_widget)
         stats_row.setContentsMargins(0, 0, 0, 0)
@@ -201,8 +215,9 @@ class MainWindow(QMainWindow):
         self.preview_table.setItemDelegateForColumn(2, self.category_delegate)
         self.preview_stack = QStackedWidget()
         self.empty_preview = EmptyState("어떤 폴더를 정리할까요?",
-                                        "폴더를 선택하면 이동할 파일을 먼저 보여드릴게요.",
+                                        "위에서 폴더를 선택하면 이동할 파일과 위치를 먼저 확인할 수 있습니다.\n파일은 ‘정리하기’를 누르기 전까지 이동하지 않습니다.",
                                         "folder", self.choose_folder)
+        self.empty_preview.action.hide()
         self.preview_stack.addWidget(self.preview_table)
         self.preview_stack.addWidget(self.empty_preview)
         self.overview = QWidget()
@@ -370,6 +385,7 @@ class MainWindow(QMainWindow):
         self.organize_button = QPushButton("정리하기")
         self.organize_button.setObjectName("primary")
         self.organize_button.setDefault(True)
+        self.organize_button.setToolTip("미리보기에서 선택한 파일만 표시된 위치로 이동합니다.")
         self.organize_button.clicked.connect(self.organize)
         actions.addWidget(self.organize_button)
         layout.addWidget(self.footer)
@@ -489,7 +505,9 @@ class MainWindow(QMainWindow):
         self.details_button.setVisible(index == 0)
         self.refresh_button.setVisible(index == 0)
         self.folder_card.setVisible(index != 4)
-        self.stats_widget.setVisible(index == 0 and self.details_button.isChecked())
+        self.flow_guide.setVisible(index == 0)
+        self.stats_widget.setVisible(index == 0 and self.details_button.isChecked()
+                                     and self.preview is not None and bool(self.preview.files))
         self.footer.setVisible(index in (0, 2, 3))
         self.completion_card.setVisible(index in (0, 1) and bool(self.completion_label.text()))
         self.update_preview_mode()
@@ -512,6 +530,14 @@ class MainWindow(QMainWindow):
         selected = self.selected_files()
         self.organize_button.setEnabled(not busy and bool(selected))
         self.organize_button.setText(f"선택한 {len(selected)}개 정리" if selected else "정리하기")
+        if busy:
+            self.organize_button.setToolTip("작업이 끝날 때까지 기다려 주세요.")
+        elif self.preview is None:
+            self.organize_button.setToolTip("먼저 폴더를 선택해 이동할 파일을 확인하세요.")
+        elif not selected:
+            self.organize_button.setToolTip("정리할 파일을 하나 이상 선택하세요.")
+        else:
+            self.organize_button.setToolTip(f"선택한 {len(selected)}개 파일을 미리보기의 위치로 이동합니다.")
         self.preview_table.setEnabled(not busy)
         self.details_button.setEnabled(not busy and self.preview is not None and bool(self.preview.files))
         self.repeat_button.setEnabled(not busy and self.folder is not None and not self.settings_page.dirty)
@@ -599,7 +625,7 @@ class MainWindow(QMainWindow):
         self.details_button.setText("간편 보기" if detailed else "파일 선택")
         has_files = self.preview is not None and bool(self.preview.files)
         self.selection_bar.setVisible(has_files and detailed and self.tabs.currentIndex() == 0)
-        self.stats_widget.setVisible(self.tabs.currentIndex() == 0 and detailed)
+        self.stats_widget.setVisible(self.tabs.currentIndex() == 0 and detailed and has_files)
         if not has_files:
             self.preview_stack.setCurrentWidget(self.empty_preview)
             return
