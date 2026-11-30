@@ -16,11 +16,16 @@ class HistoryWriteError(RuntimeError):
 class HistoryStore:
     def __init__(self, directory: Path | None = None):
         self.directory = (directory if directory is not None else data_directory()).expanduser().resolve()
-        self.directory.mkdir(parents=True, exist_ok=True)
+        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if os.name == "posix":
+            os.chmod(self.directory, 0o700)
 
     @contextmanager
     def locked(self):
-        with (self.directory / "operation.lock").open("a+b") as handle:
+        lock_path = self.directory / "operation.lock"
+        with lock_path.open("a+b") as handle:
+            if os.name == "posix":
+                os.chmod(lock_path, 0o600)
             if sys.platform == "win32":
                 import msvcrt
 
@@ -58,6 +63,8 @@ class HistoryStore:
                 os.fsync(handle.fileno())
             os.replace(temporary, self.directory / f"{job['id']}.json")
             if os.name == "posix":
+                os.chmod(self.directory / f"{job['id']}.json", 0o600)
+            if os.name == "posix":
                 directory_descriptor = os.open(self.directory, os.O_RDONLY | os.O_DIRECTORY)
                 try:
                     os.fsync(directory_descriptor)
@@ -76,6 +83,8 @@ class HistoryStore:
         jobs = []
         for path in self.directory.glob("*.json"):
             try:
+                if os.name == "posix":
+                    os.chmod(path, 0o600)
                 job = json.loads(path.read_text(encoding="utf-8"))
                 if job["version"] != 1 or path.stem != job["id"]:
                     raise ValueError("지원하지 않는 기록 형식")
