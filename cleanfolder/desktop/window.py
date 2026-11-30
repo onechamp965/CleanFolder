@@ -4,12 +4,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QEvent, QSize, QThread, QTimer, Qt, Signal
+from PySide6.QtCore import QEvent, QSize, QTimer, Qt
 from PySide6.QtGui import QAction, QCloseEvent, QColor, QFontDatabase, QKeySequence, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView,
     QLabel, QLineEdit, QMainWindow, QMessageBox, QProgressBar, QPushButton, QScrollArea,
-    QStackedWidget, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
+    QStackedWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from .. import __version__
@@ -20,52 +20,9 @@ from ..core.service import Organizer, Preview, Result, Scan
 from ..core.settings import Settings, SettingsError
 from ..platforms.environment import trash_location
 from .settings_page import SettingsPage
+from .tasks import Task
 from .theme import category_color, colors, stylesheet
-from .widgets import CategoryDelegate, EmptyState, FileSelectionTable, StatCard, label
-
-
-class Task(QThread):
-    succeeded = Signal(object)
-    failed = Signal(str)
-
-    def __init__(self, operation: Callable, parent: QWidget):
-        super().__init__(parent)
-        self.operation = operation
-
-    def run(self):
-        try:
-            self.succeeded.emit(self.operation())
-        except Exception as error:
-            self.failed.emit(str(error))
-
-
-def make_table(headers: list[str], *, file_selection: bool = False) -> QTableWidget:
-    table = FileSelectionTable(0, len(headers)) if file_selection else QTableWidget(0, len(headers))
-    table.setHorizontalHeaderLabels(headers)
-    table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-    table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-    table.setAlternatingRowColors(True)
-    table.setShowGrid(False)
-    table.verticalHeader().hide()
-    table.verticalHeader().setDefaultSectionSize(46)
-    table.setIconSize(QSize(20, 20))
-    table.setFrameShape(QFrame.Shape.NoFrame)
-    table.setWordWrap(False)
-    table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
-    table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-    table.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-    table.horizontalHeader().setMinimumSectionSize(70)
-    table.horizontalHeader().setStretchLastSection(True)
-    return table
-
-
-def size_text(size: int) -> str:
-    value = float(size)
-    for unit in ("B", "KB", "MB", "GB", "TB"):
-        if value < 1024 or unit == "TB":
-            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
-        value /= 1024
-    return ""
+from .widgets import CategoryDelegate, EmptyState, StatCard, label, make_table, size_text
 
 
 class MainWindow(QMainWindow):
@@ -179,6 +136,20 @@ class MainWindow(QMainWindow):
         folder_row.addWidget(self.choose_button)
         layout.addWidget(folder_card)
 
+        self.flow_guide = QFrame()
+        self.flow_guide.setObjectName("flowGuide")
+        flow_row = QHBoxLayout(self.flow_guide)
+        flow_row.setContentsMargins(16, 10, 16, 10)
+        flow_row.setSpacing(10)
+        flow_row.addWidget(label("정리 순서", "flowLabel"))
+        flow_row.addWidget(label("01  폴더 선택", "flowStep"))
+        flow_row.addWidget(label("→", "flowArrow"))
+        flow_row.addWidget(label("02  이동 내용 확인", "flowStep"))
+        flow_row.addWidget(label("→", "flowArrow"))
+        flow_row.addWidget(label("03  직접 정리 실행", "flowStep"))
+        flow_row.addStretch()
+        layout.addWidget(self.flow_guide)
+
         self.stats_widget = QWidget()
         stats_row = QHBoxLayout(self.stats_widget)
         stats_row.setContentsMargins(0, 0, 0, 0)
@@ -244,8 +215,9 @@ class MainWindow(QMainWindow):
         self.preview_table.setItemDelegateForColumn(2, self.category_delegate)
         self.preview_stack = QStackedWidget()
         self.empty_preview = EmptyState("어떤 폴더를 정리할까요?",
-                                        "폴더를 선택하면 이동할 파일을 먼저 보여드릴게요.",
+                                        "위에서 폴더를 선택하면 이동할 파일과 위치를 먼저 확인할 수 있습니다.\n파일은 ‘정리하기’를 누르기 전까지 이동하지 않습니다.",
                                         "folder", self.choose_folder)
+        self.empty_preview.action.hide()
         self.preview_stack.addWidget(self.preview_table)
         self.preview_stack.addWidget(self.empty_preview)
         self.overview = QWidget()
@@ -413,6 +385,7 @@ class MainWindow(QMainWindow):
         self.organize_button = QPushButton("정리하기")
         self.organize_button.setObjectName("primary")
         self.organize_button.setDefault(True)
+        self.organize_button.setToolTip("미리보기에서 선택한 파일만 표시된 위치로 이동합니다.")
         self.organize_button.clicked.connect(self.organize)
         actions.addWidget(self.organize_button)
         layout.addWidget(self.footer)
@@ -532,7 +505,9 @@ class MainWindow(QMainWindow):
         self.details_button.setVisible(index == 0)
         self.refresh_button.setVisible(index == 0)
         self.folder_card.setVisible(index != 4)
-        self.stats_widget.setVisible(index == 0 and self.details_button.isChecked())
+        self.flow_guide.setVisible(index == 0)
+        self.stats_widget.setVisible(index == 0 and self.details_button.isChecked()
+                                     and self.preview is not None and bool(self.preview.files))
         self.footer.setVisible(index in (0, 2, 3))
         self.completion_card.setVisible(index in (0, 1) and bool(self.completion_label.text()))
         self.update_preview_mode()
@@ -555,6 +530,14 @@ class MainWindow(QMainWindow):
         selected = self.selected_files()
         self.organize_button.setEnabled(not busy and bool(selected))
         self.organize_button.setText(f"선택한 {len(selected)}개 정리" if selected else "정리하기")
+        if busy:
+            self.organize_button.setToolTip("작업이 끝날 때까지 기다려 주세요.")
+        elif self.preview is None:
+            self.organize_button.setToolTip("먼저 폴더를 선택해 이동할 파일을 확인하세요.")
+        elif not selected:
+            self.organize_button.setToolTip("정리할 파일을 하나 이상 선택하세요.")
+        else:
+            self.organize_button.setToolTip(f"선택한 {len(selected)}개 파일을 미리보기의 위치로 이동합니다.")
         self.preview_table.setEnabled(not busy)
         self.details_button.setEnabled(not busy and self.preview is not None and bool(self.preview.files))
         self.repeat_button.setEnabled(not busy and self.folder is not None and not self.settings_page.dirty)
@@ -642,7 +625,7 @@ class MainWindow(QMainWindow):
         self.details_button.setText("간편 보기" if detailed else "파일 선택")
         has_files = self.preview is not None and bool(self.preview.files)
         self.selection_bar.setVisible(has_files and detailed and self.tabs.currentIndex() == 0)
-        self.stats_widget.setVisible(self.tabs.currentIndex() == 0 and detailed)
+        self.stats_widget.setVisible(self.tabs.currentIndex() == 0 and detailed and has_files)
         if not has_files:
             self.preview_stack.setCurrentWidget(self.empty_preview)
             return
@@ -811,7 +794,18 @@ class MainWindow(QMainWindow):
             for card in (self.file_stat, self.size_stat, self.protected_stat):
                 card.value.setText("—")
             self.empty_preview.title.setText("폴더를 확인하지 못했어요")
-            self.empty_preview.detail.setText("접근 권한을 확인하거나 다른 폴더를 선택해 주세요.")
+            permission_error = any(
+                value in task_error.casefold()
+                for value in ("operation not permitted", "permission denied", "eacces")
+            )
+            if sys.platform == "darwin" and permission_error:
+                detail = (
+                    "시스템 설정 > 개인정보 보호 및 보안 > 파일 및 폴더에서 "
+                    "CleanFolder의 해당 폴더 접근을 허용한 뒤 다시 선택해 주세요."
+                )
+            else:
+                detail = "접근 권한을 확인하거나 다른 폴더를 선택해 주세요."
+            self.empty_preview.detail.setText(detail)
             self.empty_preview.action.show()
             self.update_buttons()
             self.summary.setText("작업을 완료하지 못했습니다. 다시 미리보기로 현재 상태를 확인하세요.")

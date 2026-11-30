@@ -1,5 +1,6 @@
 import os
 import re
+import unicodedata
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -154,7 +155,7 @@ class Organizer:
         if not isinstance(value, str):
             raise SafetyError("프로젝트 폴더 이름을 확인해 주세요.")
         cleaned = "".join(
-            " " if character in '/\\:<>"|?*' or ord(character) < 32 else character
+            " " if character in '/\\:<>"|?*' or unicodedata.category(character) in {"Cc", "Cf"} else character
             for character in value
         ).strip().strip(".")
         cleaned = re.sub(r"\s+", " ", cleaned)

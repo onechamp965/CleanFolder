@@ -13,6 +13,11 @@ MAX_FILES = 80
 MAX_RESPONSE_BYTES = 1_000_000
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, file_pointer, code, message, headers, new_url):
+        return None
+
+
 class LocalAIError(RuntimeError):
     """A local Ollama request or response could not be used safely."""
 
@@ -59,7 +64,7 @@ class LocalOllamaGrouper:
             headers={"Content-Type": "application/json"} if data is not None else {},
             method="GET" if data is None else "POST",
         )
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
         try:
             with opener.open(request, timeout=timeout) as response:
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
