@@ -11,6 +11,8 @@ python -m scripts.release macos
 python -m scripts.verify_macos
 ```
 
+검증 스크립트는 체크섬 목록에 현재 ZIP과 DMG가 들어 있는지 확인하고, 두 파일에서 각각 복사한 앱을 실행합니다. 화면이 있는 Mac에서는 `python -m scripts.verify_macos --native-gui`로 DMG에서 복사한 앱의 Cocoa 시작을 확인할 수 있습니다.
+
 결과는 `dist/macos/`에 저장됩니다. DMG를 기본 다운로드로 제공하고 ZIP은 대체 다운로드로 제공합니다. 두 파일을 모두 받을 필요는 없습니다.
 
 이전 앱과 용량 비교:

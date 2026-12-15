@@ -1,3 +1,4 @@
+import argparse
 import hashlib
 import os
 import platform
@@ -15,7 +16,25 @@ from cleanfolder.core.settings import Settings, SettingsStore
 from scripts.macos_compatibility import verify_macos_compatibility
 
 
-def verify():
+def verify_startup(executable, directory, environment):
+    with subprocess.Popen([str(executable)], cwd=directory, env=environment,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+        try:
+            _, stderr = process.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.terminate()
+            try:
+                _, stderr = process.communicate(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate()
+                raise RuntimeError(f"검증 후 앱을 종료하지 못했습니다: {executable}")
+            assert b"Traceback" not in stderr and b"Symbol not found" not in stderr, stderr
+        else:
+            raise RuntimeError(f"앱이 초기화 중 종료되었습니다: {process.returncode}: {stderr!r}")
+
+
+def verify(native_gui=False):
     if sys.platform != "darwin":
         raise SystemExit("macOS에서 검증해 주세요.")
     project = Path(__file__).resolve().parents[1]
@@ -23,11 +42,18 @@ def verify():
     architecture = "AppleSilicon" if platform.machine() == "arm64" else "Intel"
     name = f"CleanFolder-{__version__}-macOS-{architecture}"
     archive, image = distribution / f"{name}.zip", distribution / f"{name}.dmg"
-    for entry in (distribution / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
-        expected, filename = entry.split("  ", 1)
-        actual = hashlib.sha256((distribution / filename).read_bytes()).hexdigest()
-        if actual != expected:
-            raise RuntimeError(f"체크섬이 일치하지 않습니다: {filename}")
+    entries = (distribution / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines()
+    checksums = {filename: digest for digest, filename in (line.split("  ", 1) for line in entries)}
+    if len(entries) != 2 or checksums.keys() != {archive.name, image.name}:
+        raise RuntimeError("SHA256SUMS.txt에 현재 DMG와 ZIP의 체크섬이 각각 하나씩 있어야 합니다.")
+    for artifact in (archive, image):
+        with artifact.open("rb") as stream:
+            digest = hashlib.sha256()
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        actual = digest.hexdigest()
+        if actual != checksums[artifact.name]:
+            raise RuntimeError(f"체크섬이 일치하지 않습니다: {artifact.name}")
     environment = os.environ.copy()
     environment["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
     environment["QT_QPA_PLATFORM"] = "offscreen"
@@ -73,32 +99,33 @@ def verify():
         assert (folder / "보고서.pdf").read_text(encoding="utf-8") == "document"
         assert (folder / "회의록.hwp").read_text(encoding="utf-8") == "hangul"
         assert (folder / "기획서.hwpx").read_text(encoding="utf-8") == "hangul xml"
-        process = subprocess.Popen([str(executable)], cwd=directory, env=environment,
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        try:
-            stdout, stderr = process.communicate(timeout=5)
-            raise RuntimeError(f"앱이 초기화 중 종료되었습니다: {process.returncode}: {stderr!r}")
-        except subprocess.TimeoutExpired:
-            process.terminate()
-            stdout, stderr = process.communicate(timeout=10)
-            assert b"Traceback" not in stderr, stderr
+        verify_startup(executable, directory, environment)
         subprocess.run(["/usr/bin/hdiutil", "verify", str(image)], check=True, stdout=subprocess.DEVNULL)
         mount = directory / "mounted"
         mount.mkdir()
         subprocess.run(["/usr/bin/hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", str(mount), str(image)],
                        check=True, stdout=subprocess.DEVNULL)
+        installed = directory / "Installed" / "CleanFolder.app"
+        installed.parent.mkdir()
         try:
             assert (mount / "Applications").is_symlink()
             assert os.readlink(mount / "Applications") == "/Applications"
             assert (mount / ".background.tiff").is_file()
             subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(mount / "CleanFolder.app")], check=True)
+            subprocess.run(["/usr/bin/ditto", str(mount / "CleanFolder.app"), str(installed)], check=True)
             with DSStore.open(str(mount / ".DS_Store"), "r") as store:
                 assert store["CleanFolder.app"]["Iloc"] == (190, 220)
                 assert store["Applications"]["Iloc"] == (490, 220)
         finally:
             subprocess.run(["/usr/bin/hdiutil", "detach", str(mount)], check=True, stdout=subprocess.DEVNULL)
-    print("검증 완료: 최소 macOS 버전, 체크섬, 앱 서명, 내장 실행 환경, 한글 파일 미리보기, 화면 초기화, DMG 설치 구성")
+        verify_macos_compatibility(installed)
+        if native_gui:
+            environment["QT_QPA_PLATFORM"] = "cocoa"
+        verify_startup(installed / "Contents/MacOS/CleanFolder", directory, environment)
+    print("검증 완료: 최소 macOS 버전, 체크섬, 앱 서명, 한글 파일 미리보기, ZIP·DMG에서 복사한 앱 실행")
 
 
 if __name__ == "__main__":
-    verify()
+    parser = argparse.ArgumentParser(description="CleanFolder macOS 설치본 검증")
+    parser.add_argument("--native-gui", action="store_true", help="DMG에서 복사한 앱을 Cocoa 화면으로 실행")
+    verify(native_gui=parser.parse_args().native_gui)
