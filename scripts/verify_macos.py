@@ -12,6 +12,7 @@ from ds_store import DSStore
 
 from cleanfolder import __version__
 from cleanfolder.core.settings import Settings, SettingsStore
+from scripts.macos_compatibility import verify_macos_compatibility
 
 
 def verify():
@@ -43,6 +44,7 @@ def verify():
         ))
         subprocess.run(["/usr/bin/ditto", "-x", "-k", str(archive), str(directory)], check=True)
         bundle = directory / "CleanFolder.app"
+        verify_macos_compatibility(bundle)
         information = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
         assert information["CFBundleIdentifier"] == "com.onechamp965.cleanfolder"
         assert information["CFBundleShortVersionString"] == __version__
@@ -95,7 +97,7 @@ def verify():
                 assert store["Applications"]["Iloc"] == (490, 220)
         finally:
             subprocess.run(["/usr/bin/hdiutil", "detach", str(mount)], check=True, stdout=subprocess.DEVNULL)
-    print("검증 완료: 체크섬, 앱 서명, 내장 실행 환경, 한글 파일 미리보기, 화면 초기화, DMG 설치 구성")
+    print("검증 완료: 최소 macOS 버전, 체크섬, 앱 서명, 내장 실행 환경, 한글 파일 미리보기, 화면 초기화, DMG 설치 구성")
 
 
 if __name__ == "__main__":

@@ -30,14 +30,16 @@
 
 CleanFolder는 다운로드 폴더나 작업 폴더에 모인 파일을 **저장한 규칙으로 반복 정리하는 로컬 데스크톱 앱**입니다. 앱을 열어 이동 요약을 확인하고 정리한 뒤, 결과 화면에서 바로 되돌릴 수 있습니다. AI 모델·로그인·API 키 없이 기본 기능을 사용합니다.
 
-이 문서는 **공개 버전 v1.6.0**을 기준으로 합니다. Apple Silicon용 DMG·앱 ZIP과 체크섬을 [GitHub Releases](https://github.com/onechamp965/CleanFolder/releases/tag/v1.6.0)에서 제공합니다. [v1.6.0 변경 안내](docs/releases/v1.6.0.md)
+이 브랜치는 **v1.6.1 설치 수정판**을 빌드합니다. 공개 v1.6.0 설치본은 [GitHub Releases](https://github.com/onechamp965/CleanFolder/releases/tag/v1.6.0)에서 받을 수 있습니다. [설치 문제와 수정 내용](docs/distribution.md#macos-1421-실행-문제)
 
 설계의 중심은 **Preview-first · 기록 기반 복구 · 공통 Core**입니다. 파일 이동 전에 대상과 위치를 확인하고, 이동 전후 상태를 작업 기록에 저장하며, GUI와 MCP가 동일한 처리 규칙을 사용하도록 구성했습니다.
 
 | 항목 | 현재 상태 |
 | --- | --- |
 | 배포 버전 | [v1.6.0](https://github.com/onechamp965/CleanFolder/releases/tag/v1.6.0) |
-| 배포 환경 | Apple Silicon · macOS 14 이상 · DMG / 앱 ZIP |
+| v1.6.1 빌드 대상 | Apple Silicon · macOS 14.2.1 이상 · DMG / 앱 ZIP |
+| v1.6.0 설치본 | Apple Silicon · 포함된 Qt는 macOS 14.4 이상 필요 |
+| 다른 환경 | Intel Mac은 실행 검증 필요 · Windows는 빌드 설정만 제공 |
 | 개발 환경 | Python 3.10+ · PySide6-Essentials · Send2Trash |
 | MCP 제공 방식 | 선택 설치 Python 서버 · stdio · 도구 4개 |
 | 분류 방식 | 파일 이름의 확장자와 사용자 지정 규칙 |
@@ -89,7 +91,9 @@ CleanFolder는 다운로드 폴더나 작업 폴더에 모인 파일을 **저장
 
 ## 설치
 
-**공개 설치본: 1.6.0 · Apple Silicon · macOS 14 이상**
+**공개 설치본: v1.6.0 · Apple Silicon · 포함된 Qt는 macOS 14.4 이상 필요**
+
+macOS 14.2.1에서는 공개 v1.6.0 앱이 실행 직후 종료되는 문제가 확인됐습니다. v1.6.1 설치 수정판은 [빌드와 배포 안내](docs/distribution.md#macos)를 참고하세요.
 
 1. [최신 릴리즈](https://github.com/onechamp965/CleanFolder/releases/latest)에서 **DMG**를 다운로드합니다.
 2. DMG를 열어 `CleanFolder.app`을 `Applications`로 옮깁니다.
