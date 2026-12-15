@@ -46,10 +46,13 @@
 | --- | --- |
 | 언어 | Python 3.10 이상 |
 | 데스크톱 UI | PySide6 |
-| 지원 설치본 | macOS 14 이상, Apple Silicon |
-| 공개 버전 | v1.6.0 |
+| 공개 설치본 | [v1.6.1](https://github.com/onechamp965/CleanFolder/releases/tag/v1.6.1), Apple Silicon |
+| macOS 대상 | 14.2.1 이상. 수정판은 27.2.1에서 실행 확인, 14.2.1 실기기 확인 예정 |
+| 기타 환경 | Intel Mac 실행 검증 필요, Windows 빌드 설정 제공 및 실기기 검증 전 |
 | 설정과 작업 기록 | 로컬 JSON 파일 |
 | 파일 분류 | 확장자와 사용자가 정한 규칙 |
+
+v1.6.1은 macOS 14.2.1에서 보고된 v1.6.0 실행 종료를 다룬 설치 수정판입니다. [원인과 검증 결과](docs/distribution.md#macos-1421-실행-문제)
 
 ## 개발 문서
 

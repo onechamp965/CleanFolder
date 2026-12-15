@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from cleanfolder import __version__
+from scripts.macos_compatibility import verify_macos_compatibility
 
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -67,6 +68,7 @@ def build(target: str, baseline: Path | None = None):
     )
     if target == "macos":
         bundle = output / "CleanFolder.app"
+        verify_macos_compatibility(bundle)
         architecture = "AppleSilicon" if platform.machine() == "arm64" else "Intel"
         name = f"CleanFolder-{__version__}-macOS-{architecture}"
         archive = output / f"{name}.zip"

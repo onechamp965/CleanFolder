@@ -1,6 +1,6 @@
 # 운영체제별 배포
 
-각 운영체제에서 Python 가상환경을 만들고 `requirements-build.txt`를 설치합니다. 빌드 도구와 Qt 버전은 해당 파일에 고정합니다. macOS의 CPU 아키텍처와 최소 버전은 빌드 환경의 Python·Qt에 따라 결정됩니다.
+각 운영체제에서 Python 가상환경을 만들고 `requirements-build.txt`를 설치합니다. 빌드 도구와 Qt 버전은 해당 파일에 고정합니다. macOS 설치본은 빌드 머신과 같은 CPU 아키텍처로 생성합니다. 설치본의 최소 macOS 버전은 14.2.1이며, 빌드와 검증 단계에서 번들 내 Mach-O 바이너리의 최소 OS 선언이 이 기준을 넘는지 확인합니다.
 
 ## macOS
 
@@ -11,6 +11,8 @@ python -m scripts.release macos
 python -m scripts.verify_macos
 ```
 
+검증 스크립트는 체크섬 목록에 현재 ZIP과 DMG가 들어 있는지 확인하고, 두 파일에서 각각 복사한 앱을 실행합니다. 화면이 있는 Mac에서는 `python -m scripts.verify_macos --native-gui`로 DMG에서 복사한 앱의 Cocoa 시작을 확인할 수 있습니다.
+
 결과는 `dist/macos/`에 저장됩니다. DMG를 기본 다운로드로 제공하고 ZIP은 대체 다운로드로 제공합니다. 두 파일을 모두 받을 필요는 없습니다.
 
 이전 앱과 용량 비교:
@@ -20,6 +22,14 @@ python -m scripts.release macos --baseline dist/CleanFolder.app
 ```
 
 기존 `python scripts/build_macos.py` 명령도 지원합니다.
+
+### macOS 14.2.1 실행 문제
+
+v1.6.0 설치 점검에서 Apple Silicon의 macOS 14.2.1에 설치한 앱이 창을 띄우기 전에 종료됐습니다. 터미널에서는 QtCore의 `_os_sync_wait_on_address` 심볼을 못 찾았고, 해당 프레임워크가 macOS 14.4용으로 빌드됐다고 보고했습니다. 기존 패키지는 Python과 Qt wheel 태그를 사용해 `Info.plist`의 최소 OS를 정했기 때문에 실제 번들보다 낮은 버전을 표시했습니다.
+
+초기 점검에서는 PySide6 6.11.3과 6.10.2로 실행됐다고 보고했습니다. 이번 빌드에서 받은 두 wheel은 QtCore 프레임워크와 별개로 Python 바인딩이 macOS 15.0을 요구한다고 선언했습니다. v1.6.1의 macOS 빌드에서는 프레임워크와 Python 바인딩 모두 더 낮은 최소 OS를 선언하는 PySide6 6.9.3으로 고정하고 `LSMinimumSystemVersion`을 14.2.1로 명시했습니다. 실행 파일, Python 확장, Qt 프레임워크와 플러그인 중 더 높은 OS를 요구하는 바이너리가 있으면 DMG와 ZIP 생성 전에 중단합니다. 이 검사는 바이너리 선언을 확인하며, 지원 하한 OS의 실제 실행 검증도 별도로 필요합니다.
+
+v1.6.1 후보는 Apple Silicon·macOS 27.2.1에서 테스트 140개, 번들·DMG 검증, DMG에서 복사한 앱의 Cocoa 시작을 확인했습니다. macOS 14.2.1 실기기에서 이 후보를 다시 실행하는 검증은 남아 있습니다. 로컬 산출물에는 임시 서명을 적용했습니다.
 
 ## Windows
 

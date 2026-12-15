@@ -1,15 +1,19 @@
 import hashlib
 import json
 import os
+import plistlib
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+from importlib.util import find_spec
 from pathlib import Path
 from unittest.mock import patch
 
 from cleanfolder.platforms.environment import data_directory, trash_location
 from scripts.bundle_policy import keep_plugin, keep_translation
+from scripts.macos_compatibility import MINIMUM_MACOS_VERSION, verify_macos_compatibility
 from scripts.release import build, bundle_size, write_report
 
 
@@ -63,6 +67,31 @@ class ArchitectureTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 build(target)
             command.assert_not_called()
+
+    @unittest.skipUnless(find_spec("macholib"), "requires macOS packaging dependencies")
+    def test_macos_bundle_rejects_a_library_newer_than_its_plist(self):
+        from macholib.mach_o import LC_BUILD_VERSION, MH_DYLIB, MH_MAGIC_64, PLATFORM_MACOS
+
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle = Path(temporary) / "CleanFolder.app"
+            contents = bundle / "Contents"
+            contents.mkdir(parents=True)
+            (contents / "Info.plist").write_bytes(plistlib.dumps({
+                "LSMinimumSystemVersion": MINIMUM_MACOS_VERSION,
+            }))
+            qt_core = contents / "QtCore"
+            # One arm64 Mach-O slice, with one LC_BUILD_VERSION command.
+            header = struct.pack("<8I", MH_MAGIC_64, 0x0100000C, 0, MH_DYLIB, 1, 24, 0, 0)
+            for minor in (4, 2):
+                load_command = struct.pack(
+                    "<6I", LC_BUILD_VERSION, 24, PLATFORM_MACOS, (14 << 16) | (minor << 8), 0, 0,
+                )
+                qt_core.write_bytes(header + load_command)
+                if minor == 4:
+                    with self.assertRaisesRegex(RuntimeError, r"QtCore: macOS 14\.4\.0"):
+                        verify_macos_compatibility(bundle)
+                else:
+                    verify_macos_compatibility(bundle)
 
     def test_size_report_and_checksums_match_actual_artifacts(self):
         with tempfile.TemporaryDirectory() as temporary:

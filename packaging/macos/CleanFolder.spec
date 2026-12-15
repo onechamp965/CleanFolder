@@ -1,8 +1,5 @@
 from pathlib import Path
-from importlib.metadata import distribution
-import re
 import sys
-import sysconfig
 
 from cleanfolder import __version__
 
@@ -10,11 +7,9 @@ from cleanfolder import __version__
 project = Path(SPECPATH).parents[1]
 sys.path.insert(0, str(project))
 from scripts.bundle_policy import EXCLUDED_QT_MODULES
+from scripts.macos_compatibility import MINIMUM_MACOS_VERSION
+
 assets = project / "cleanfolder" / "assets"
-wheel = distribution("PySide6_Essentials").read_text("WHEEL") or ""
-minimum_versions = [tuple(map(int, version)) for version in re.findall(r"macosx_(\d+)_(\d+)", wheel)]
-minimum_versions.append(tuple(map(int, (sysconfig.get_config_var("MACOSX_DEPLOYMENT_TARGET") or "11.0").split("."))))
-minimum_version = ".".join(map(str, max(minimum_versions)))
 
 analysis = Analysis(
     [str(project / "packaging" / "launcher.py")],
@@ -53,6 +48,6 @@ application = BUNDLE(
         "CFBundleDisplayName": "CleanFolder",
         "NSHighResolutionCapable": True,
         "LSApplicationCategoryType": "public.app-category.utilities",
-        "LSMinimumSystemVersion": minimum_version,
+        "LSMinimumSystemVersion": MINIMUM_MACOS_VERSION,
     },
 )
