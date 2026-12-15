@@ -30,13 +30,13 @@
 
 CleanFolder는 다운로드 폴더나 작업 폴더에 모인 파일을 **저장한 규칙으로 반복 정리하는 로컬 데스크톱 앱**입니다. 앱을 열어 이동 요약을 확인하고 정리한 뒤, 결과 화면에서 바로 되돌릴 수 있습니다. AI 모델·로그인·API 키 없이 기본 기능을 사용합니다.
 
-이 브랜치는 **v1.6.1 설치 수정판**을 빌드합니다. 공개 v1.6.0 설치본은 [GitHub Releases](https://github.com/onechamp965/CleanFolder/releases/tag/v1.6.0)에서 받을 수 있습니다. [설치 문제와 수정 내용](docs/distribution.md#macos-1421-실행-문제)
+Apple Silicon용 **v1.6.1 설치 수정판**은 [GitHub Releases](https://github.com/onechamp965/CleanFolder/releases/tag/v1.6.1)에서 받을 수 있습니다. [설치 문제와 수정 내용](docs/distribution.md#macos-1421-실행-문제)
 
 설계의 중심은 **Preview-first · 기록 기반 복구 · 공통 Core**입니다. 파일 이동 전에 대상과 위치를 확인하고, 이동 전후 상태를 작업 기록에 저장하며, GUI와 MCP가 동일한 처리 규칙을 사용하도록 구성했습니다.
 
 | 항목 | 현재 상태 |
 | --- | --- |
-| 배포 버전 | [v1.6.0](https://github.com/onechamp965/CleanFolder/releases/tag/v1.6.0) |
+| 배포 버전 | [v1.6.1](https://github.com/onechamp965/CleanFolder/releases/tag/v1.6.1) |
 | v1.6.1 빌드 대상 | Apple Silicon · macOS 14.2.1 이상 · DMG / 앱 ZIP |
 | v1.6.0 설치본 | Apple Silicon · 포함된 Qt는 macOS 14.4 이상 필요 |
 | 다른 환경 | Intel Mac은 실행 검증 필요 · Windows는 빌드 설정만 제공 |
@@ -91,9 +91,9 @@ CleanFolder는 다운로드 폴더나 작업 폴더에 모인 파일을 **저장
 
 ## 설치
 
-**공개 설치본: v1.6.0 · Apple Silicon · 포함된 Qt는 macOS 14.4 이상 필요**
+**공개 설치본: v1.6.1 · Apple Silicon · macOS 14.2.1 이상 대상**
 
-macOS 14.2.1에서는 공개 v1.6.0 앱이 실행 직후 종료되는 문제가 확인됐습니다. v1.6.1 설치 수정판은 [빌드와 배포 안내](docs/distribution.md#macos)를 참고하세요.
+macOS 14.2.1에서 보고된 v1.6.0 실행 종료를 수정한 빌드입니다. 수정판은 macOS 27.2.1에서 실행을 확인했으며, macOS 14.2.1 실기기 검증은 남아 있습니다. [설치 문제와 검증 결과](docs/distribution.md#macos-1421-실행-문제)
 
 1. [최신 릴리즈](https://github.com/onechamp965/CleanFolder/releases/latest)에서 **DMG**를 다운로드합니다.
 2. DMG를 열어 `CleanFolder.app`을 `Applications`로 옮깁니다.
@@ -197,7 +197,7 @@ packaging/         운영체제별 패키징 설정
 
 | 구분 | 상태 |
 | --- | --- |
-| macOS Apple Silicon 배포 | v1.6.0 DMG·앱 ZIP 제공 |
+| macOS Apple Silicon 배포 | v1.6.1 DMG·앱 ZIP 제공 |
 | Windows | 빌드 설정 제공, 실기기 빌드·실행 검증 필요 |
 | Intel Mac·별도 사용자 환경 | 추가 설치·실사용 검증 필요 |
 | Apple 개발자 인증서 서명·공증 | 미완료 |
